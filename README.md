@@ -150,12 +150,6 @@ I'm a Computer Science and Engineering student interested in backend development
 
 <h2>
   🐍 Contribution Activity
-  <img
-    src="https://raw.githubusercontent.com/anukalp2804/anukalp2804/main/assets/contributions.svg"
-    align="right"
-    height="32"
-    alt="GitHub contribution count"
-  />
 </h2>
 
 <br/>
