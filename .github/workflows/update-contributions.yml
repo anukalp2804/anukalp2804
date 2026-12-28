@@ -1,0 +1,113 @@
+
+name: Update Live Contributions
+
+on:
+  schedule:
+    - cron: "0 0 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  update-contributions:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Fetch GitHub contributions
+        env:
+          GH_TOKEN: ${{ secrets.GH_READ_USER_TOKEN }}
+          GH_USERNAME: ${{ github.repository_owner }}
+        run: |
+          python - <<'PY'
+          import os
+          import json
+          import urllib.request
+          from datetime import datetime, timedelta, timezone
+
+          username = os.environ["GH_USERNAME"]
+          token = os.environ["GH_TOKEN"]
+
+          end = datetime.now(timezone.utc)
+          start = end - timedelta(days=365)
+
+          query = """
+          query($login: String!, $from: DateTime!, $to: DateTime!) {
+            user(login: $login) {
+              contributionsCollection(from: $from, to: $to) {
+                contributionCalendar {
+                  totalContributions
+                }
+              }
+            }
+          }
+          """
+
+          payload = {
+              "query": query,
+              "variables": {
+                  "login": username,
+                  "from": start.isoformat(),
+                  "to": end.isoformat()
+              }
+          }
+
+          request = urllib.request.Request(
+              "https://api.github.com/graphql",
+              data=json.dumps(payload).encode(),
+              headers={
+                  "Authorization": f"Bearer {token}",
+                  "Content-Type": "application/json",
+                  "User-Agent": "GitHub-Profile-Stats"
+              }
+          )
+
+          with urllib.request.urlopen(request) as response:
+              result = json.loads(response.read())
+
+          if result.get("errors"):
+              raise Exception(result["errors"])
+
+          user = result["data"]["user"]
+
+          if user is None:
+              raise Exception("GitHub username not found")
+
+          total = user["contributionsCollection"][
+              "contributionCalendar"
+          ]["totalContributions"]
+
+          os.makedirs("assets", exist_ok=True)
+
+          svg = f"""<svg xmlns="http://www.w3.org/2000/svg"
+          width="190" height="30" viewBox="0 0 190 30">
+            <rect width="190" height="30" rx="5" fill="#238636"/>
+            <text x="95" y="20" text-anchor="middle"
+              font-family="Arial" font-size="13"
+              font-weight="bold" fill="#ffffff">
+              {total:,} Contributions
+            </text>
+          </svg>"""
+
+          with open("assets/contributions.svg", "w") as file:
+              file.write(svg)
+
+          print(f"Updated contribution count: {total}")
+          PY
+
+      - name: Commit updated contribution badge
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git add assets/contributions.svg
+
+          if ! git diff --cached --quiet; then
+            git commit -m "Update live contribution count"
+            git push
+          else
+            echo "Contribution count unchanged"
+          fi
