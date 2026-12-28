@@ -151,20 +151,19 @@ I'm a Computer Science and Engineering student interested in backend development
 <h2>
   🐍 Contribution Activity
   <img
-    src="./assets/total-contributions.svg"
+    src="https://raw.githubusercontent.com/anukalp2804/anukalp2804/main/assets/contributions.svg"
     align="right"
-    height="28"
-    alt="Total GitHub contributions"
+    height="32"
+    alt="GitHub contribution count"
   />
 </h2>
 
 <br/>
 
-<!-- Contribution snake -->
 <img
   src="https://raw.githubusercontent.com/anukalp2804/anukalp2804/output/github-contribution-grid-snake-dark.svg"
   width="100%"
-  alt="Contribution Snake"
+  alt="GitHub contribution snake"
 />
 
 ---
