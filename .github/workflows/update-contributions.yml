@@ -1,42 +1,48 @@
 
-name: Update Live Contributions
+name: Update GitHub Contributions
 
 on:
+  workflow_dispatch:
   schedule:
     - cron: "0 0 * * *"
-  workflow_dispatch:
 
 permissions:
   contents: write
 
 jobs:
-  update-contributions:
+  update:
     runs-on: ubuntu-latest
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Fetch GitHub contributions
+      - name: Fetch contribution count
         env:
           GH_TOKEN: ${{ secrets.GH_READ_USER_TOKEN }}
-          GH_USERNAME: ${{ github.repository_owner }}
         run: |
+          set -e
+
           python - <<'PY'
           import os
           import json
           import urllib.request
           from datetime import datetime, timedelta, timezone
 
-          username = os.environ["GH_USERNAME"]
-          token = os.environ["GH_TOKEN"]
+          token = os.environ.get("GH_TOKEN")
+
+          if not token:
+              raise RuntimeError(
+                  "GH_READ_USER_TOKEN secret is missing."
+              )
 
           end = datetime.now(timezone.utc)
           start = end - timedelta(days=365)
 
           query = """
-          query($login: String!, $from: DateTime!, $to: DateTime!) {
-            user(login: $login) {
+          query($from: DateTime!, $to: DateTime!) {
+            viewer {
+              login
               contributionsCollection(from: $from, to: $to) {
                 contributionCalendar {
                   totalContributions
@@ -49,7 +55,6 @@ jobs:
           payload = {
               "query": query,
               "variables": {
-                  "login": username,
                   "from": start.isoformat(),
                   "to": end.isoformat()
               }
@@ -57,57 +62,69 @@ jobs:
 
           request = urllib.request.Request(
               "https://api.github.com/graphql",
-              data=json.dumps(payload).encode(),
+              data=json.dumps(payload).encode("utf-8"),
               headers={
                   "Authorization": f"Bearer {token}",
                   "Content-Type": "application/json",
-                  "User-Agent": "GitHub-Profile-Stats"
-              }
+                  "User-Agent": "GitHub-Contribution-Counter"
+              },
+              method="POST"
           )
 
-          with urllib.request.urlopen(request) as response:
+          with urllib.request.urlopen(request, timeout=30) as response:
               result = json.loads(response.read())
 
           if result.get("errors"):
-              raise Exception(result["errors"])
+              raise RuntimeError(
+                  "GitHub GraphQL error: " +
+                  json.dumps(result["errors"])
+              )
 
-          user = result["data"]["user"]
+          viewer = result.get("data", {}).get("viewer")
 
-          if user is None:
-              raise Exception("GitHub username not found")
+          if not viewer:
+              raise RuntimeError("Could not identify authenticated GitHub user.")
 
-          total = user["contributionsCollection"][
+          username = viewer["login"]
+
+          total = viewer["contributionsCollection"][
               "contributionCalendar"
           ]["totalContributions"]
 
+          print(f"GitHub account: {username}")
+          print(f"Total contributions (last 365 days): {total}")
+
           os.makedirs("assets", exist_ok=True)
 
-          svg = f"""<svg xmlns="http://www.w3.org/2000/svg"
-          width="190" height="30" viewBox="0 0 190 30">
-            <rect width="190" height="30" rx="5" fill="#238636"/>
-            <text x="95" y="20" text-anchor="middle"
-              font-family="Arial" font-size="13"
-              font-weight="bold" fill="#ffffff">
+          svg = f'''<svg xmlns="http://www.w3.org/2000/svg"
+          width="220" height="32" viewBox="0 0 220 32">
+            <rect width="220" height="32" rx="5" fill="#238636"/>
+            <text x="110" y="21"
+              text-anchor="middle"
+              font-family="Arial, sans-serif"
+              font-size="13"
+              font-weight="bold"
+              fill="#ffffff">
               {total:,} Contributions
             </text>
-          </svg>"""
+          </svg>'''
 
           with open("assets/contributions.svg", "w") as file:
               file.write(svg)
 
-          print(f"Updated contribution count: {total}")
+          print("Contribution SVG generated successfully.")
           PY
 
-      - name: Commit updated contribution badge
+      - name: Commit updated SVG
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
           git add assets/contributions.svg
 
-          if ! git diff --cached --quiet; then
-            git commit -m "Update live contribution count"
-            git push
+          if git diff --cached --quiet; then
+            echo "Contribution count has not changed."
           else
-            echo "Contribution count unchanged"
+            git commit -m "Update GitHub contribution count"
+            git push origin HEAD:${GITHUB_REF_NAME}
           fi
