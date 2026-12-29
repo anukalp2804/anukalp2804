@@ -176,7 +176,7 @@ I'm a Computer Science and Engineering student interested in backend development
 <img src="https://img.shields.io/badge/LinkedIn-0A66C2?style=for-the-badge&logo=linkedin&logoColor=white"/>
 </a>
 &nbsp;
-<a href="YOUR_TWITTER_URL">
+<a href="https://x.com/pan29261">
 <img src="https://img.shields.io/badge/X-000000?style=for-the-badge&logo=x&logoColor=white"/>
 </a>
 &nbsp;
